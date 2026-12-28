@@ -18,7 +18,7 @@ import (
 	"github.com/ANG13T/SatIntel/osint"
 )
 
-const appVersion = "1.2.0"
+const appVersion = "1.3.0"
 
 func setEnvironmentalVariable(envKey string) string {
 	reader := bufio.NewReader(os.Stdin)

@@ -1,8 +1,11 @@
 package osint
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -10,25 +13,25 @@ import (
 )
 
 type TLE struct {
-	CommonName                 string
-	SatelliteCatalogNumber     int
-	ElsetClassificiation       string
-	InternationalDesignator    string
-	ElementSetEpoch            float64
-	FirstDerivativeMeanMotion  float64
-	SecondDerivativeMeanMotion string
-	BDragTerm                  string
-	ElementSetType             int
-	ElementNumber              int
-	ChecksumOne                int
-	OrbitInclination           float64
-	RightAscension             float64
-	Eccentrcity                float64
-	Perigee                    float64
-	MeanAnamoly                float64
-	MeanMotion                 float64
-	RevolutionNumber           int
-	ChecksumTwo                int
+	CommonName                 string  `json:"common_name"`
+	SatelliteCatalogNumber     int     `json:"satellite_catalog_number"`
+	ElsetClassificiation       string  `json:"elset_classification"`
+	InternationalDesignator    string  `json:"international_designator"`
+	ElementSetEpoch            float64 `json:"element_set_epoch"`
+	FirstDerivativeMeanMotion  float64 `json:"first_derivative_mean_motion"`
+	SecondDerivativeMeanMotion string  `json:"second_derivative_mean_motion"`
+	BDragTerm                  string  `json:"b_drag_term"`
+	ElementSetType             int     `json:"element_set_type"`
+	ElementNumber              int     `json:"element_number"`
+	ChecksumOne                int     `json:"checksum_one"`
+	OrbitInclination           float64 `json:"orbit_inclination"`
+	RightAscension             float64 `json:"right_ascension"`
+	Eccentrcity                float64 `json:"eccentricity"`
+	Perigee                    float64 `json:"perigee"`
+	MeanAnamoly                float64 `json:"mean_anomaly"`
+	MeanMotion                 float64 `json:"mean_motion"`
+	RevolutionNumber           int     `json:"revolution_number"`
+	ChecksumTwo                int     `json:"checksum_two"`
 }
 
 // ParseTLE parses a Two-Line Element set with bounds and format validation.
@@ -104,27 +107,36 @@ func ConstructTLE(one string, two string, three string) TLE {
 	return tle
 }
 
-func PrintTLE(tle TLE) {
-	fmt.Println(color.Ize(color.Purple, "\n╔═════════════════════════════════════════════════════════════╗"))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Name", tle.CommonName)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Satellite Catalog Number", fmt.Sprintf("%d", tle.SatelliteCatalogNumber))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Elset Classification", tle.ElsetClassificiation)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("International Designator", tle.InternationalDesignator)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Element Set Epoch (UTC)", fmt.Sprintf("%f", tle.ElementSetEpoch))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("1st Derivative of the Mean Motion", fmt.Sprintf("%f", tle.FirstDerivativeMeanMotion))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("2nd Derivative of the Mean Motion", tle.SecondDerivativeMeanMotion)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("B* Drag Term", tle.BDragTerm)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Element Set Type", fmt.Sprintf("%d", tle.ElementSetType))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Element Number", fmt.Sprintf("%d", tle.ElementNumber))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Checksum Line One", fmt.Sprintf("%d", tle.ChecksumOne))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Orbit Inclination (degrees)", fmt.Sprintf("%f", tle.OrbitInclination))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Right Ascension of Ascending Node (degrees)", fmt.Sprintf("%f", tle.RightAscension))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Eccentricity", fmt.Sprintf("%f", tle.Eccentrcity))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Argument of Perigee (degrees)", fmt.Sprintf("%f", tle.Perigee))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Mean Anomaly (degrees)", fmt.Sprintf("%f", tle.MeanAnamoly))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Mean Motion (revolutions/day)", fmt.Sprintf("%f", tle.MeanMotion))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Revolution Number at Epoch", fmt.Sprintf("%d", tle.RevolutionNumber))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Checksum Line Two", fmt.Sprintf("%d", tle.ChecksumTwo))))
+// FormatTLEJSON serializes a parsed TLE record as pretty-printed JSON.
+func FormatTLEJSON(tle TLE) ([]byte, error) {
+	return json.MarshalIndent(tle, "", "  ")
+}
 
-	fmt.Println(color.Ize(color.Purple, "╚═════════════════════════════════════════════════════════════╝ \n\n"))
+// WriteTLE writes a human-readable TLE summary box to w.
+func WriteTLE(w io.Writer, tle TLE) {
+	fmt.Fprintln(w, color.Ize(color.Purple, "\n╔═════════════════════════════════════════════════════════════╗"))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Name", tle.CommonName)))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Satellite Catalog Number", fmt.Sprintf("%d", tle.SatelliteCatalogNumber))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Elset Classification", tle.ElsetClassificiation)))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("International Designator", tle.InternationalDesignator)))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Element Set Epoch (UTC)", fmt.Sprintf("%f", tle.ElementSetEpoch))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("1st Derivative of the Mean Motion", fmt.Sprintf("%f", tle.FirstDerivativeMeanMotion))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("2nd Derivative of the Mean Motion", tle.SecondDerivativeMeanMotion)))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("B* Drag Term", tle.BDragTerm)))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Element Set Type", fmt.Sprintf("%d", tle.ElementSetType))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Element Number", fmt.Sprintf("%d", tle.ElementNumber))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Checksum Line One", fmt.Sprintf("%d", tle.ChecksumOne))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Orbit Inclination (degrees)", fmt.Sprintf("%f", tle.OrbitInclination))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Right Ascension of Ascending Node (degrees)", fmt.Sprintf("%f", tle.RightAscension))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Eccentricity", fmt.Sprintf("%f", tle.Eccentrcity))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Argument of Perigee (degrees)", fmt.Sprintf("%f", tle.Perigee))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Mean Anomaly (degrees)", fmt.Sprintf("%f", tle.MeanAnamoly))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Mean Motion (revolutions/day)", fmt.Sprintf("%f", tle.MeanMotion))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Revolution Number at Epoch", fmt.Sprintf("%d", tle.RevolutionNumber))))
+	fmt.Fprintln(w, color.Ize(color.Purple, GenRowString("Checksum Line Two", fmt.Sprintf("%d", tle.ChecksumTwo))))
+	fmt.Fprintln(w, color.Ize(color.Purple, "╚═════════════════════════════════════════════════════════════╝ \n"))
+}
+
+func PrintTLE(tle TLE) {
+	WriteTLE(os.Stdout, tle)
 }

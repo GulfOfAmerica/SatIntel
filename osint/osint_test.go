@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -166,5 +167,47 @@ func TestResponseJSONUnmarshal(t *testing.T) {
 	}
 	if resp.SatelliteInfo.Satid != 25544 || len(resp.Positions) != 1 || !almostEqual(resp.Positions[0].Ra, 12.34, 1e-6) {
 		t.Fatalf("unexpected decoded Response: %+v", resp)
+	}
+}
+
+func TestFormatTLEJSONAndTimeout(t *testing.T) {
+	tle, err := ParseTLE("ISS (ZARYA)", issLine1, issLine2)
+	if err != nil {
+		t.Fatalf("ParseTLE failed: %v", err)
+	}
+	data, err := FormatTLEJSON(tle)
+	if err != nil {
+		t.Fatalf("FormatTLEJSON failed: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("invalid JSON from FormatTLEJSON: %v", err)
+	}
+	if decoded["common_name"] != "ISS (ZARYA)" {
+		t.Fatalf("unexpected common_name: %v", decoded["common_name"])
+	}
+	if int(decoded["satellite_catalog_number"].(float64)) != 25544 {
+		t.Fatalf("unexpected satellite_catalog_number: %v", decoded["satellite_catalog_number"])
+	}
+
+	orig := GetHTTPTimeout()
+	defer SetHTTPTimeout(orig)
+	if err := SetHTTPTimeout(0); err == nil {
+		t.Fatal("expected error for zero timeout")
+	}
+	if err := SetHTTPTimeout(30 * time.Second); err != nil {
+		t.Fatalf("SetHTTPTimeout(30s) failed: %v", err)
+	}
+	if got := GetHTTPTimeout(); got != 30*time.Second {
+		t.Fatalf("GetHTTPTimeout() = %v, want 30s", got)
+	}
+}
+
+func TestFetchNORADTLEValidation(t *testing.T) {
+	if _, err := FetchNORADTLE("", ""); err == nil {
+		t.Fatal("expected error for empty NORAD ID")
+	}
+	if _, err := FetchNORADTLE("not-a-number", ""); err == nil {
+		t.Fatal("expected error for non-numeric NORAD ID")
 	}
 }

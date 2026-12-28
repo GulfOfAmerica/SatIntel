@@ -53,6 +53,32 @@ go build ./...
 go run .
 ```
 
+### Scriptable CLI Flags
+In addition to the interactive menu, SatIntel supports non-interactive flags for scripting and offline TLE inspection:
+
+```bash
+# Parse a local 2-line or 3-line TLE file (no Space-Track/N2YO credentials required)
+go run . -tle txt/test/example_tle.txt
+
+# Export a parsed TLE record as structured JSON
+go run . -tle txt/test/example_tle.txt -json
+
+# Fetch the latest TLE for a NORAD ID from Space-Track with a custom HTTP timeout
+go run . -norad 25544 -timeout 20s -json
+
+# Print version info (text or JSON)
+go run . -version
+go run . -version -json
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `-tle <file>` | *(empty)* | Parse a local 2-line or 3-line TLE file offline |
+| `-norad <id>` | *(empty)* | Fetch the latest TLE for a NORAD catalog ID from Space-Track |
+| `-json` | `false` | Emit structured JSON output for non-interactive commands |
+| `-timeout <duration>` | `15s` | Configure HTTP request timeout (e.g. `10s`, `30s`) |
+| `-version` | `false` | Print SatIntel version and exit |
+
 ### Development & Testing
 ```bash
 go vet ./...

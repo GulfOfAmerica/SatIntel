@@ -164,3 +164,87 @@ func TestRunInteractiveFallbackWhenNoFlags(t *testing.T) {
 		t.Fatal("expected interactive callback to run when no non-interactive flags are passed")
 	}
 }
+
+func TestRunDerivedTextAndJSON(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"-tle", "txt/test/example_tle.txt", "-derived"}, &out, &errBuf, func() { t.Fatal("interactive") }); code != 0 {
+		t.Fatalf("exit %d: %s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "Orbital period:") || !strings.Contains(out.String(), "LEO") {
+		t.Fatalf("missing derived output: %q", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"-tle", "txt/test/example_tle.txt", "-derived", "-json"}, &out, &errBuf, func() {}); code != 0 {
+		t.Fatalf("exit %d: %s", code, errBuf.String())
+	}
+	var doc struct {
+		TLE     osint.TLE           `json:"tle"`
+		Derived *osint.DerivedOrbit `json:"derived"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, out.String())
+	}
+	if doc.TLE.SatelliteCatalogNumber != 25544 || doc.Derived == nil || doc.Derived.OrbitRegime != "LEO" {
+		t.Fatalf("unexpected derived JSON: %s", out.String())
+	}
+}
+
+func TestRunVerifyChecksums(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"-tle", "txt/test/example_tle.txt", "-verify", "-json"}, &out, &errBuf, func() {}); code != 0 {
+		t.Fatalf("expected 0 for valid checksums, got %d: %s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "\"line_one_ok\": true") {
+		t.Fatalf("expected checksum report, got %s", out.String())
+	}
+
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.tle")
+	lines, err := os.ReadFile("txt/test/example_tle.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	corrupt := strings.Replace(string(lines), "9993", "9994", 1)
+	if err := os.WriteFile(bad, []byte(corrupt), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"-tle", bad, "-verify"}, &out, &errBuf, func() {}); code != 3 {
+		t.Fatalf("expected exit 3 for bad checksum, got %d", code)
+	}
+	if !strings.Contains(out.String(), "MISMATCH") || !strings.Contains(errBuf.String(), "checksum verification failed") {
+		t.Fatalf("expected mismatch report, stdout=%q stderr=%q", out.String(), errBuf.String())
+	}
+
+	// Without -verify a bad checksum is still parsed and exits 0.
+	out.Reset()
+	if code := run([]string{"-tle", bad}, &out, &errBuf, func() {}); code != 0 {
+		t.Fatalf("expected exit 0 without -verify, got %d", code)
+	}
+}
+
+func TestRunDerivedOrVerifyWithoutSourceIsUsageError(t *testing.T) {
+	for _, flagName := range []string{"-derived", "-verify"} {
+		var out, errBuf bytes.Buffer
+		if code := run([]string{flagName}, &out, &errBuf, func() { t.Fatal("interactive") }); code != 2 {
+			t.Fatalf("expected exit 2 for %s alone, got %d", flagName, code)
+		}
+	}
+}
+
+func TestPlainJSONOutputUnchanged(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"-tle", "txt/test/example_tle.txt", "-json"}, &out, &errBuf, func() {}); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(out.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	if _, wrapped := m["tle"]; wrapped || m["satellite_catalog_number"] == nil {
+		t.Fatalf("plain -json should stay a flat TLE object: %s", out.String())
+	}
+}

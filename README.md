@@ -66,6 +66,12 @@ go run . -tle txt/test/example_tle.txt -json
 # Fetch the latest TLE for a NORAD ID from Space-Track with a custom HTTP timeout
 go run . -norad 25544 -timeout 20s -json
 
+# Show approximate derived orbital parameters (period, altitudes, regime, epoch)
+go run . -tle txt/test/example_tle.txt -derived
+
+# Verify TLE line checksums (exit code 3 if a checksum does not match)
+go run . -tle txt/test/example_tle.txt -verify -json
+
 # Print version info (text or JSON)
 go run . -version
 go run . -version -json
@@ -78,6 +84,21 @@ go run . -version -json
 | `-json` | `false` | Emit structured JSON output for non-interactive commands |
 | `-timeout <duration>` | `15s` | Configure HTTP request timeout (e.g. `10s`, `30s`) |
 | `-version` | `false` | Print SatIntel version and exit |
+| `-derived` | `false` | With `-tle`/`-norad`, also show approximate derived orbital parameters (period, semi-major axis, perigee/apogee altitude, orbit regime, epoch in UTC) |
+| `-verify` | `false` | With `-tle`/`-norad`, check both TLE line checksums; exits with code `3` if either does not match |
+
+When `-derived` or `-verify` is combined with `-json`, the output is an object with a `tle` field plus `derived` and/or `checksums`. Plain `-json` keeps the original flat TLE object.
+
+TLE files may contain blank lines and Windows (CRLF) line endings.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Runtime error (file unreadable, parse failure, missing credentials, request failure) |
+| `2` | Usage error (bad or conflicting flags) |
+| `3` | `-verify` found a TLE checksum mismatch |
 
 ### Development & Testing
 ```bash

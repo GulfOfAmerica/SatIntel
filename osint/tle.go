@@ -32,6 +32,10 @@ type TLE struct {
 	MeanMotion                 float64 `json:"mean_motion"`
 	RevolutionNumber           int     `json:"revolution_number"`
 	ChecksumTwo                int     `json:"checksum_two"`
+
+	// Raw lines are kept so checksums can be verified; they are not serialized.
+	rawLineOne string
+	rawLineTwo string
 }
 
 // ParseTLE parses a Two-Line Element set with bounds and format validation.
@@ -96,7 +100,18 @@ func ParseTLE(name string, lineOne string, lineTwo string) (TLE, error) {
 	if tle.ChecksumTwo, err = strconv.Atoi(string(secondArr[7][len(secondArr[7])-1])); err != nil {
 		return TLE{}, fmt.Errorf("invalid line 2 checksum: %w", err)
 	}
+	tle.rawLineOne = lineOne
+	tle.rawLineTwo = lineTwo
 	return tle, nil
+}
+
+// ChecksumsValid reports whether both stored TLE lines carry a correct checksum.
+// It returns false for TLEs that were not produced by ParseTLE.
+func (t TLE) ChecksumsValid() (bool, bool) {
+	if t.rawLineOne == "" || t.rawLineTwo == "" {
+		return false, false
+	}
+	return VerifyTLEChecksums(t.rawLineOne, t.rawLineTwo)
 }
 
 func ConstructTLE(one string, two string, three string) TLE {

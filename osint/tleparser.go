@@ -7,6 +7,7 @@ import (
 	"github.com/TwiN/go-color"
 	"github.com/iskaa02/qalam/gradient"
 	"os"
+	"strings"
 )
 
 func TLEParser() {
@@ -35,7 +36,11 @@ func ParseTLEFile(path string) (TLE, error) {
 	scanner := bufio.NewScanner(file)
 	var txtlines []string
 	for scanner.Scan() {
-		txtlines = append(txtlines, scanner.Text())
+		line := strings.TrimRight(scanner.Text(), "\r")
+		if strings.TrimSpace(line) == "" {
+			continue // tolerate blank lines and trailing newlines
+		}
+		txtlines = append(txtlines, line)
 	}
 	if err := scanner.Err(); err != nil {
 		return TLE{}, err

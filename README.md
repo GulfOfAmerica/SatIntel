@@ -1,5 +1,7 @@
 # SatIntel
 
+[![CI](https://github.com/GulfOfAmerica/SatIntel/actions/workflows/ci.yml/badge.svg)](https://github.com/GulfOfAmerica/SatIntel/actions/workflows/ci.yml)
+
 ```
  .       .                   .       .      .     .      .                      .              .
     .           .            .     ________
@@ -47,9 +49,14 @@ $ export N2YO_API_KEY="YOUR_API_KEY"
 To build from source, you will need Go installed.
 
 ```bash
-$ export GO111MODULE=on
-$ go get ./...
-$ go run main.go
+go build ./...
+go run .
+```
+
+### Development & Testing
+```bash
+go vet ./...
+go test -race -v ./...
 ```
 
 ### APIs Used

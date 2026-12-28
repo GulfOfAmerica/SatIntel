@@ -22,7 +22,7 @@ func setEnvironmentalVariable(envKey string) string {
 		fmt.Println("Error reading input:", err)
 		os.Exit(1)
 	}
-	input = strings.TrimSuffix(input, "\n")
+	input = strings.TrimRight(input, "\r\n")
 
 	if err := os.Setenv(envKey, input); err != nil {
 		fmt.Printf("Error setting environment variable %s: %v\n", envKey, err)
@@ -32,14 +32,12 @@ func setEnvironmentalVariable(envKey string) string {
 	return input
 }
 
-
 func checkEnvironmentalVariable(envKey string) {
 	_, found := os.LookupEnv(envKey)
 	if !found {
 		setEnvironmentalVariable(envKey)
 	}
 }
-
 
 func main() {
 	checkEnvironmentalVariable("SPACE_TRACK_USERNAME")

@@ -1,32 +1,30 @@
 package osint
 
 import (
-	"io/ioutil"
-	"fmt"
-	"github.com/iskaa02/qalam/gradient"
 	"encoding/json"
+	"fmt"
 	"github.com/TwiN/go-color"
-  "net/http"
-	"strconv"
+	"github.com/iskaa02/qalam/gradient"
 	"os"
+	"strconv"
 )
 
 func SatellitePositionVisualization() {
-	options, _ := ioutil.ReadFile("txt/orbital_element.txt")
-	opt,_:=gradient.NewGradient("#1179ef", "cyan")
+	options, _ := os.ReadFile("txt/orbital_element.txt")
+	opt, _ := gradient.NewGradient("#1179ef", "cyan")
 	opt.Print("\n" + string(options))
 	var selection int = Option(0, 3)
 
-	if (selection == 1) {
+	if selection == 1 {
 		result := SelectSatellite()
 
-		if (result == "") {
+		if result == "" {
 			return
 		}
 
 		GetLocation(extractNorad(result))
 
-	} else if (selection == 2) {
+	} else if selection == 2 {
 		fmt.Print("\n ENTER NORAD ID > ")
 		var norad string
 		fmt.Scanln(&norad)
@@ -57,33 +55,38 @@ func GetLocation(norad string) {
 	}
 
 	url := "https://api.n2yo.com/rest/v1/satellite/positions/" + norad + "/" + latitude + "/" + longitude + "/" + altitude + "/2/&apiKey=" + os.Getenv("N2YO_API_KEY")
-    resp, err := http.Get(url)
-    if err != nil {
-        fmt.Println(err)
-    }
-    defer resp.Body.Close()
+	resp, err := defaultHTTPClient.Get(url)
+	if err != nil {
+		fmt.Println(color.Ize(color.Red, "  [!] ERROR: API REQUEST TO N2YO"))
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		fmt.Println(color.Ize(color.Red, "  [!] ERROR: API REQUEST TO N2YO"))
+		return
+	}
 
-    var data Response
-    err = json.NewDecoder(resp.Body).Decode(&data)
-    if err != nil {
-        fmt.Println(err)
-    }
+	var data Response
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		fmt.Println(color.Ize(color.Red, "  [!] ERROR: INVALID RESPONSE FROM N2YO"))
+		return
+	}
 
 	fmt.Println(color.Ize(color.Purple, "\n╔═════════════════════════════════════════════════════════════╗"))
 	fmt.Println(color.Ize(color.Purple, "║                    Satellite Information                    ║"))
 	fmt.Println(color.Ize(color.Purple, "╠═════════════════════════════════════════════════════════════╣"))
 
 	fmt.Println(color.Ize(color.Purple, GenRowString("Satellite Name", data.SatelliteInfo.Satname)))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Satellite ID",  fmt.Sprintf("%d", data.SatelliteInfo.Satid))))
+	fmt.Println(color.Ize(color.Purple, GenRowString("Satellite ID", fmt.Sprintf("%d", data.SatelliteInfo.Satid))))
 	// fmt.Println(color.Ize(color.Purple, "║                                                             ║"))
 
 	fmt.Println(color.Ize(color.Purple, "╠═════════════════════════════════════════════════════════════╣"))
 	fmt.Println(color.Ize(color.Purple, "║                     Satellite Positions                     ║"))
 	fmt.Println(color.Ize(color.Purple, "╠═════════════════════════════════════════════════════════════╣"))
 
-    for in, pos := range data.Positions {
-		PrintSatellitePosition(pos, in == len(data.Positions) - 1)
-    }
+	for in, pos := range data.Positions {
+		PrintSatellitePosition(pos, in == len(data.Positions)-1)
+	}
 
 }
 
@@ -91,14 +94,14 @@ func DisplayMap() {
 	// TODO
 }
 
-func PrintSatellitePosition (pos Position, last bool) {
+func PrintSatellitePosition(pos Position, last bool) {
 	fmt.Println(color.Ize(color.Purple, GenRowString("Latitude", fmt.Sprintf("%f", pos.Satlatitude))))
 	fmt.Println(color.Ize(color.Purple, GenRowString("Longitude", fmt.Sprintf("%f", pos.Satlongitude))))
 	fmt.Println(color.Ize(color.Purple, GenRowString("Altitude", fmt.Sprintf("%f", pos.Sataltitude))))
-	fmt.Println(color.Ize(color.Purple, GenRowString("Right Ascension", fmt.Sprintf("%f", pos.Azimuth))))
+	fmt.Println(color.Ize(color.Purple, GenRowString("Right Ascension", fmt.Sprintf("%f", pos.Ra))))
 	fmt.Println(color.Ize(color.Purple, GenRowString("Satellite Declination", fmt.Sprintf("%f", pos.Dec))))
 	fmt.Println(color.Ize(color.Purple, GenRowString("Timestamp", fmt.Sprintf("%d", pos.Timestamp))))
-	if (last) {
+	if last {
 		fmt.Println(color.Ize(color.Purple, "╚═════════════════════════════════════════════════════════════╝\n\n"))
 	} else {
 		fmt.Println(color.Ize(color.Purple, "╠═════════════════════════════════════════════════════════════╣"))

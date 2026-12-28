@@ -1,90 +1,88 @@
 package osint
 
 import (
-	"fmt"
-	"os"
-	"github.com/TwiN/go-color"
-	"github.com/iskaa02/qalam/gradient"	
-	"io/ioutil"
 	"bufio"
+	"errors"
+	"fmt"
+	"github.com/TwiN/go-color"
+	"github.com/iskaa02/qalam/gradient"
+	"os"
 )
 
 func TLEParser() {
-	options, _ := ioutil.ReadFile("txt/tle_parser.txt")
-	opt,_:=gradient.NewGradient("#1179ef", "cyan")
+	options, _ := os.ReadFile("txt/tle_parser.txt")
+	opt, _ := gradient.NewGradient("#1179ef", "cyan")
 	opt.Print("\n" + string(options))
 	var selection int = Option(0, 3)
 
-	if (selection == 1){
+	if selection == 1 {
 		TLETextFile()
-	} else if (selection == 2) {
+	} else if selection == 2 {
 		TLEPlainString()
-	} 
+	}
 
 	return
 }
 
-func TLETextFile() {
+// ParseTLEFile reads a 2-line or 3-line TLE text file and parses it into a TLE struct.
+func ParseTLEFile(path string) (TLE, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return TLE{}, err
+	}
+	defer file.Close()
 
+	scanner := bufio.NewScanner(file)
+	var txtlines []string
+	for scanner.Scan() {
+		txtlines = append(txtlines, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		return TLE{}, err
+	}
+	if len(txtlines) < 2 || len(txtlines) > 3 {
+		return TLE{}, errors.New("invalid TLE file: expected 2 or 3 lines")
+	}
+	if len(txtlines) == 3 {
+		return ParseTLE(txtlines[0], txtlines[1], txtlines[2])
+	}
+	return ParseTLE("UNSPECIFIED", txtlines[0], txtlines[1])
+}
+
+func TLETextFile() {
 	fmt.Print("\n ENTER TEXT FILE PATH > ")
 	var path string
 	fmt.Scanln(&path)
-	file, err := os.Open(path)
- 
-	if err != nil {
-		fmt.Println(color.Ize(color.Red, "  [!] INVALID TEXT FILE"))
-	}
- 
-	scanner := bufio.NewScanner(file)
-	scanner.Split(bufio.ScanLines)
-	var txtlines []string
-	var count int = 0
- 
-	for scanner.Scan() {
-		txtlines = append(txtlines, scanner.Text())
-		count += 1
-	}
- 
-	file.Close()
 
-	if (count < 2 || count > 3) {
-		fmt.Println(color.Ize(color.Red, "  [!] INVALID TLE FORMAT"))
+	output, err := ParseTLEFile(path)
+	if err != nil {
+		fmt.Println(color.Ize(color.Red, "  [!] INVALID TLE TEXT FILE: "+err.Error()))
 		return
 	}
-
-	output := TLE{}
-
-	if (count == 3) {
-		var satelliteName string = txtlines[0]
-		output = ConstructTLE(satelliteName, txtlines[1], txtlines[2])
-	} else {
-		output = ConstructTLE("UNSPECIFIED", txtlines[0], txtlines[1])
-	}
-
 	PrintTLE(output)
 }
 
-func TLEPlainString(){
+func TLEPlainString() {
 	scanner := bufio.NewScanner(os.Stdin)
 	var lineOne string
 	var lineTwo string
 	var lineThree string
 	fmt.Print("\n ENTER LINE ONE (leave blank for unspecified name)  >  ")
 	scanner.Scan()
-    lineOne = scanner.Text()
+	lineOne = scanner.Text()
 
 	fmt.Print("\n ENTER LINE TWO  >  ")
 	scanner.Scan()
-    lineTwo = scanner.Text()
+	lineTwo = scanner.Text()
 
 	fmt.Print("\n ENTER LINE THREE  >  ")
 	scanner.Scan()
-    lineThree = scanner.Text()
+	lineThree = scanner.Text()
 
-	if (lineOne == "") {
+	if lineOne == "" {
 		lineOne = "UNSPECIFIED"
 	}
-	
+
 	output := TLE{}
 
 	output = ConstructTLE(lineOne, lineTwo, lineThree)

@@ -4,6 +4,8 @@ All notable changes to SatIntel are documented here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
 ### Added
 - `-tle` now accepts files containing several TLE records (mixed 2-line and 3-line records). Text output prints one block per satellite; `-json` returns an array. Single-record output is unchanged.
 - `-tle -` reads TLE data from standard input.

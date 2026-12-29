@@ -40,7 +40,9 @@ type TLE struct {
 
 // ParseTLE parses a Two-Line Element set with bounds and format validation.
 func ParseTLE(name string, lineOne string, lineTwo string) (TLE, error) {
-	tle := TLE{CommonName: strings.TrimSpace(name)}
+	tle := TLE{CommonName: normalizeTLEName(name)}
+	lineOne = strings.TrimPrefix(lineOne, utf8BOM)
+	lineTwo = strings.TrimPrefix(lineTwo, utf8BOM)
 	firstArr := strings.Fields(lineOne)
 	secondArr := strings.Fields(lineTwo)
 	if len(firstArr) < 9 || len(secondArr) < 8 {

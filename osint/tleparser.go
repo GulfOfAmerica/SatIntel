@@ -2,12 +2,10 @@ package osint
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"github.com/TwiN/go-color"
 	"github.com/iskaa02/qalam/gradient"
 	"os"
-	"strings"
 )
 
 func TLEParser() {
@@ -26,32 +24,13 @@ func TLEParser() {
 }
 
 // ParseTLEFile reads a 2-line or 3-line TLE text file and parses it into a TLE struct.
+// When the file holds several records, the first record is returned.
 func ParseTLEFile(path string) (TLE, error) {
-	file, err := os.Open(path)
+	tles, err := ParseTLESetFile(path)
 	if err != nil {
 		return TLE{}, err
 	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	var txtlines []string
-	for scanner.Scan() {
-		line := strings.TrimRight(scanner.Text(), "\r")
-		if strings.TrimSpace(line) == "" {
-			continue // tolerate blank lines and trailing newlines
-		}
-		txtlines = append(txtlines, line)
-	}
-	if err := scanner.Err(); err != nil {
-		return TLE{}, err
-	}
-	if len(txtlines) < 2 || len(txtlines) > 3 {
-		return TLE{}, errors.New("invalid TLE file: expected 2 or 3 lines")
-	}
-	if len(txtlines) == 3 {
-		return ParseTLE(txtlines[0], txtlines[1], txtlines[2])
-	}
-	return ParseTLE("UNSPECIFIED", txtlines[0], txtlines[1])
+	return tles[0], nil
 }
 
 func TLETextFile() {
@@ -59,12 +38,14 @@ func TLETextFile() {
 	var path string
 	fmt.Scanln(&path)
 
-	output, err := ParseTLEFile(path)
+	outputs, err := ParseTLESetFile(path)
 	if err != nil {
 		fmt.Println(color.Ize(color.Red, "  [!] INVALID TLE TEXT FILE: "+err.Error()))
 		return
 	}
-	PrintTLE(output)
+	for _, output := range outputs {
+		PrintTLE(output)
+	}
 }
 
 func TLEPlainString() {
@@ -88,9 +69,10 @@ func TLEPlainString() {
 		lineOne = "UNSPECIFIED"
 	}
 
-	output := TLE{}
-
-	output = ConstructTLE(lineOne, lineTwo, lineThree)
-
+	output, err := ParseTLE(lineOne, lineTwo, lineThree)
+	if err != nil {
+		fmt.Println(color.Ize(color.Red, "  [!] INVALID TLE: "+err.Error()))
+		return
+	}
 	PrintTLE(output)
 }

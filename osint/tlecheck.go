@@ -17,6 +17,7 @@ const earthRadiusKm = 6378.137
 // digits add their value, '-' adds 1, and every other character adds 0.
 // The final checksum character itself is excluded from the sum.
 func TLELineChecksum(line string) int {
+	line = strings.TrimPrefix(line, utf8BOM)
 	line = strings.TrimRight(line, "\r\n")
 	if len(line) > 68 {
 		line = line[:68]
@@ -38,6 +39,7 @@ func TLELineChecksum(line string) int {
 // are reported as invalid.
 func VerifyTLEChecksums(lineOne, lineTwo string) (bool, bool) {
 	check := func(line string) bool {
+		line = strings.TrimPrefix(line, utf8BOM)
 		line = strings.TrimRight(line, "\r\n")
 		if len(line) < 69 {
 			return false

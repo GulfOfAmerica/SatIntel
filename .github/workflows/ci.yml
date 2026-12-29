@@ -13,11 +13,17 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.22", "stable"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: ${{ matrix.go-version }}
+      - name: Format check
+        run: test -z "$(gofmt -l main.go main_test.go osint)"
       - name: Vet
         run: go vet ./...
       - name: Test (race detector)

@@ -248,3 +248,76 @@ func TestPlainJSONOutputUnchanged(t *testing.T) {
 		t.Fatalf("plain -json should stay a flat TLE object: %s", out.String())
 	}
 }
+
+func TestRunTLEStdinAndMultipleRecords(t *testing.T) {
+	rec3 := "ISS (ZARYA)\n" + "1 25544U 98067A   04236.56031392  .00020137  00000-0  16538-3 0  9993\n" + "2 25544  51.6335 344.7760 0007976 126.2523 325.9359 15.70406856328906\n"
+
+	// Single record from stdin keeps the flat JSON object.
+	var out, errBuf bytes.Buffer
+	code := runWithStdin([]string{"-tle", "-", "-json"}, strings.NewReader(rec3), &out, &errBuf, func() {
+		t.Fatal("interactive callback should not run")
+	})
+	if code != 0 {
+		t.Fatalf("stdin: exit %d, stderr %s", code, errBuf.String())
+	}
+	var single map[string]any
+	if err := json.Unmarshal(out.Bytes(), &single); err != nil || single["common_name"] != "ISS (ZARYA)" {
+		t.Fatalf("unexpected single stdin JSON: %v %q", err, out.String())
+	}
+
+	// Multiple records from stdin produce a JSON array.
+	out.Reset()
+	code = runWithStdin([]string{"-tle", "-", "-json", "-derived", "-verify"}, strings.NewReader(rec3+rec3), &out, &errBuf, func() {})
+	if code != 0 {
+		t.Fatalf("multi: exit %d, stderr %s", code, errBuf.String())
+	}
+	var multi []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &multi); err != nil || len(multi) != 2 {
+		t.Fatalf("expected JSON array of 2, got %v %q", err, out.String())
+	}
+	if _, ok := multi[0]["derived"]; !ok {
+		t.Errorf("expected derived field in multi JSON: %q", out.String())
+	}
+	if _, ok := multi[0]["checksums"]; !ok {
+		t.Errorf("expected checksums field in multi JSON: %q", out.String())
+	}
+
+	// Text mode prints every record.
+	out.Reset()
+	code = runWithStdin([]string{"-tle", "-", "-no-color"}, strings.NewReader(rec3+rec3+rec3), &out, &errBuf, func() {})
+	if code != 0 || strings.Count(out.String(), "Satellite Catalog Number") != 3 {
+		t.Fatalf("expected 3 text records, exit %d, output %q", code, out.String())
+	}
+	if strings.Contains(out.String(), "\x1b[") {
+		t.Errorf("-no-color output still contains ANSI escapes")
+	}
+
+	// A bad checksum in any record of a multi-record input exits 3.
+	bad := strings.Replace(rec3, "0  9993", "0  9994", 1)
+	out.Reset()
+	errBuf.Reset()
+	code = runWithStdin([]string{"-tle", "-", "-verify", "-json"}, strings.NewReader(rec3+bad), &out, &errBuf, func() {})
+	if code != 3 || !strings.Contains(errBuf.String(), "1 of 2 records") {
+		t.Fatalf("expected exit 3 with summary, got %d %q", code, errBuf.String())
+	}
+
+	// Invalid stdin reports a stdin-specific error.
+	out.Reset()
+	errBuf.Reset()
+	code = runWithStdin([]string{"-tle", "-"}, strings.NewReader("nope\n"), &out, &errBuf, func() {})
+	if code != 1 || !strings.Contains(errBuf.String(), "failed to parse TLE from stdin") {
+		t.Fatalf("expected stdin parse error, got %d %q", code, errBuf.String())
+	}
+}
+
+func TestRunNoColorEnv(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	var out, errBuf bytes.Buffer
+	code := run([]string{"-tle", "txt/test/example_tle.txt"}, &out, &errBuf, func() {})
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if strings.Contains(out.String(), "\x1b[") {
+		t.Errorf("NO_COLOR output still contains ANSI escapes")
+	}
+}

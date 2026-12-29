@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TwiN/go-color"
+
 	"github.com/ANG13T/SatIntel/cli"
 	"github.com/ANG13T/SatIntel/osint"
 )
@@ -112,6 +114,71 @@ func writeTLEOutput(w io.Writer, tle osint.TLE, opts outputOptions) error {
 	return nil
 }
 
+// writeTLESetOutput writes one or more TLE records. A single record keeps the
+// original output format; several records are printed one after another in
+// text mode and as a JSON array in -json mode.
+func writeTLESetOutput(w io.Writer, tles []osint.TLE, opts outputOptions) error {
+	if len(tles) == 1 {
+		return writeTLEOutput(w, tles[0], opts)
+	}
+	if !opts.asJSON {
+		for _, tle := range tles {
+			if err := writeTLEOutput(w, tle, opts); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	docs := make([]any, 0, len(tles))
+	for _, tle := range tles {
+		if !opts.derived && !opts.verify {
+			docs = append(docs, tle)
+			continue
+		}
+		doc := map[string]any{"tle": tle}
+		if opts.derived {
+			d, err := osint.DeriveOrbit(tle)
+			if err != nil {
+				return fmt.Errorf("cannot derive orbital parameters: %w", err)
+			}
+			doc["derived"] = d
+		}
+		if opts.verify {
+			ok1, ok2 := tle.ChecksumsValid()
+			doc["checksums"] = map[string]bool{"line_one_ok": ok1, "line_two_ok": ok2}
+		}
+		docs = append(docs, doc)
+	}
+	data, err := json.MarshalIndent(docs, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(data))
+	return err
+}
+
+// checksumSetExitCode returns 3 when -verify is set and any record has a bad checksum.
+func checksumSetExitCode(tles []osint.TLE, opts outputOptions, stderr io.Writer) int {
+	if !opts.verify {
+		return 0
+	}
+	failed := 0
+	for _, tle := range tles {
+		if ok1, ok2 := tle.ChecksumsValid(); !ok1 || !ok2 {
+			failed++
+		}
+	}
+	if failed == 0 {
+		return 0
+	}
+	if len(tles) == 1 {
+		fmt.Fprintln(stderr, "error: TLE checksum verification failed")
+	} else {
+		fmt.Fprintf(stderr, "error: TLE checksum verification failed for %d of %d records\n", failed, len(tles))
+	}
+	return 3
+}
+
 // checksumExitCode returns 3 when -verify is set and a checksum does not match.
 func checksumExitCode(tle osint.TLE, opts outputOptions, stderr io.Writer) int {
 	if !opts.verify {
@@ -126,22 +193,32 @@ func checksumExitCode(tle osint.TLE, opts outputOptions, stderr io.Writer) int {
 }
 
 func run(args []string, stdout, stderr io.Writer, runInteractive func()) int {
+	return runWithStdin(args, os.Stdin, stdout, stderr, runInteractive)
+}
+
+func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer, runInteractive func()) int {
 	fs := flag.NewFlagSet("SatIntel", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
-	tlePath := fs.String("tle", "", "Parse a local 2-line or 3-line TLE file without requiring network access")
+	tlePath := fs.String("tle", "", "Parse a local TLE file (2-line or 3-line records, one or more satellites; use - for stdin)")
 	noradID := fs.String("norad", "", "Fetch the latest TLE for a NORAD catalog ID from Space-Track")
 	jsonOut := fs.Bool("json", false, "Emit structured JSON output for non-interactive commands")
 	timeout := fs.Duration("timeout", 15*time.Second, "HTTP request timeout (e.g. 10s, 30s)")
 	showVersion := fs.Bool("version", false, "Print SatIntel version and exit")
 	derived := fs.Bool("derived", false, "Also show approximate derived orbital parameters (period, altitudes, regime)")
 	verify := fs.Bool("verify", false, "Check TLE line checksums; exit with code 3 if either checksum does not match")
+	noColor := fs.Bool("no-color", false, "Disable ANSI colors in text output (also disabled when NO_COLOR is set)")
 
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
 		return 2
+	}
+
+	if *noColor || os.Getenv("NO_COLOR") != "" {
+		color.Toggle(false)
+		defer color.Toggle(true)
 	}
 
 	if *showVersion {
@@ -170,16 +247,26 @@ func run(args []string, stdout, stderr io.Writer, runInteractive func()) int {
 	}
 
 	if *tlePath != "" {
-		tle, err := osint.ParseTLEFile(*tlePath)
-		if err != nil {
-			fmt.Fprintf(stderr, "error: failed to parse TLE file %q: %v\n", *tlePath, err)
-			return 1
+		var tles []osint.TLE
+		var err error
+		if *tlePath == "-" {
+			tles, err = osint.ParseTLESet(stdin)
+			if err != nil {
+				fmt.Fprintf(stderr, "error: failed to parse TLE from stdin: %v\n", err)
+				return 1
+			}
+		} else {
+			tles, err = osint.ParseTLESetFile(*tlePath)
+			if err != nil {
+				fmt.Fprintf(stderr, "error: failed to parse TLE file %q: %v\n", *tlePath, err)
+				return 1
+			}
 		}
-		if err := writeTLEOutput(stdout, tle, opts); err != nil {
+		if err := writeTLESetOutput(stdout, tles, opts); err != nil {
 			fmt.Fprintf(stderr, "error: failed to format TLE output: %v\n", err)
 			return 1
 		}
-		return checksumExitCode(tle, opts, stderr)
+		return checksumSetExitCode(tles, opts, stderr)
 	}
 
 	if *noradID != "" {

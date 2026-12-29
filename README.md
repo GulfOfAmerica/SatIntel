@@ -72,6 +72,12 @@ go run . -tle txt/test/example_tle.txt -derived
 # Verify TLE line checksums (exit code 3 if a checksum does not match)
 go run . -tle txt/test/example_tle.txt -verify -json
 
+# Read TLE data from stdin (single or multiple records)
+cat satellites.tle | go run . -tle - -json
+
+# Plain text output without ANSI colors
+go run . -tle txt/test/example_tle.txt -no-color
+
 # Print version info (text or JSON)
 go run . -version
 go run . -version -json
@@ -79,17 +85,18 @@ go run . -version -json
 
 | Flag | Default | Description |
 |---|---|---|
-| `-tle <file>` | *(empty)* | Parse a local 2-line or 3-line TLE file offline |
+| `-tle <file>` | *(empty)* | Parse a local TLE file offline; accepts 2-line or 3-line records for one or more satellites. Use `-tle -` to read from stdin |
 | `-norad <id>` | *(empty)* | Fetch the latest TLE for a NORAD catalog ID from Space-Track |
 | `-json` | `false` | Emit structured JSON output for non-interactive commands |
 | `-timeout <duration>` | `15s` | Configure HTTP request timeout (e.g. `10s`, `30s`) |
 | `-version` | `false` | Print SatIntel version and exit |
 | `-derived` | `false` | With `-tle`/`-norad`, also show approximate derived orbital parameters (period, semi-major axis, perigee/apogee altitude, orbit regime, epoch in UTC) |
-| `-verify` | `false` | With `-tle`/`-norad`, check both TLE line checksums; exits with code `3` if either does not match |
+| `-verify` | `false` | With `-tle`/`-norad`, check both TLE line checksums; exits with code `3` if either does not match (for multi-record files, if any record fails) |
+| `-no-color` | `false` | Disable ANSI colors in text output (also disabled when the `NO_COLOR` environment variable is set) |
 
 When `-derived` or `-verify` is combined with `-json`, the output is an object with a `tle` field plus `derived` and/or `checksums`. Plain `-json` keeps the original flat TLE object.
 
-TLE files may contain blank lines and Windows (CRLF) line endings.
+TLE files may contain blank lines and Windows (CRLF) line endings. A leading UTF-8 byte-order mark is ignored. Files with several satellites (for example CelesTrak downloads) are supported: text output prints one block per satellite, and `-json` returns an array (of flat TLE objects, or of `{tle, derived, checksums}` objects when `-derived`/`-verify` is used). A single-record file keeps the original output format. In 3-line (3LE) records, the optional `0 ` prefix on the name line is removed.
 
 ### Exit codes
 
